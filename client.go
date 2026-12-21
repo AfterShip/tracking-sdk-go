@@ -11,7 +11,6 @@ import (
 )
 
 type Client struct {
-	options               clientOptions
 	sender                *component.HttpSender
 	EstimatedDeliveryDate *api.EstimatedDeliveryDateApi
 	Tracking              *api.TrackingApi
@@ -21,11 +20,11 @@ type Client struct {
 
 func New(opts ...ClientOption) (*Client, error) {
 	client := &Client{}
-	client.options = defaultClientOptions
+	options := defaultClientOptions
 	for _, opt := range opts {
-		opt.apply(&client.options)
+		opt.apply(&options)
 	}
-	domain, err := url.Parse(client.options.domain)
+	domain, err := url.Parse(options.domain)
 	if err != nil {
 		return nil, errorx.NewSdkError(errorx.ErrInvalidOption, fmt.Sprintf("Invalid option: %s", "DOMAIN"))
 	}
@@ -33,39 +32,46 @@ func New(opts ...ClientOption) (*Client, error) {
 		return nil, errorx.NewSdkError(errorx.ErrInvalidOption, fmt.Sprintf("Invalid option: %s", "DOMAIN"))
 	}
 
-	if client.options.timeoutMs < 0 {
+	if options.timeoutMs < 0 {
 		return nil, errorx.NewSdkError(errorx.ErrInvalidOption, fmt.Sprintf("Invalid option: %s", "TIMEOUT"))
 	}
-	if client.options.maxRetry < 0 || client.options.maxRetry > 10 {
+	if options.maxRetry < 0 || options.maxRetry > 10 {
 		return nil, errorx.NewSdkError(errorx.ErrInvalidOption, fmt.Sprintf("Invalid option: %s", "MAX_RETRY"))
 	}
-	if len(client.options.apiKey) == 0 {
+	if len(options.apiKey) == 0 {
 		return nil, errorx.NewSdkError(errorx.ErrInvalidApiKey, "Invalid API key")
 	}
-	if client.options.authenticationType == "RSA" || client.options.authenticationType == "AES" {
-		if len(client.options.apiSecret) == 0 {
+	if options.authenticationType == "RSA" || options.authenticationType == "AES" {
+		if len(options.apiSecret) == 0 {
 			return nil, errorx.NewSdkError(errorx.ErrInvalidOption, fmt.Sprintf("Invalid option: %s", "API_SECRET"))
 		}
 	}
-	if len(client.options.proxy) > 0 {
-		_, err := url.Parse(client.options.proxy)
+	if len(options.proxy) > 0 {
+		_, err := url.Parse(options.proxy)
 		if err != nil {
 			return nil, errorx.NewSdkError(errorx.ErrInvalidOption, fmt.Sprintf("Invalid option: %s", "PROXY"))
 		}
 	}
 	client.sender = component.NewHttpSender(
 		component.Config{
-			Timeout:   client.options.timeoutMs,
-			Proxy:     client.options.proxy,
-			MaxRetry:  client.options.maxRetry,
-			UserAgent: client.options.userAgent,
-			Domain:    client.options.domain,
+			Timeout:   options.timeoutMs,
+			Proxy:     options.proxy,
+			MaxRetry:  options.maxRetry,
+			UserAgent: options.userAgent,
+			Domain:    options.domain,
 		},
-		component.NewAuthenticator(client.options.apiKey, client.options.apiSecret, client.options.authenticationType),
+		component.NewAuthenticator(options.apiKey, options.apiSecret, options.authenticationType),
 	)
 	client.EstimatedDeliveryDate = api.NewEstimatedDeliveryDateApi(client.sender)
 	client.Tracking = api.NewTrackingApi(client.sender)
 	client.Courier = api.NewCourierApi(client.sender)
 	client.CourierConnection = api.NewCourierConnectionApi(client.sender)
 	return client, nil
+}
+
+// Format implements fmt.Formatter. Every verb (other than %T and %p, which
+// fmt handles itself) prints the same fixed form, so formatting
+// a Client never includes its configuration.
+func (Client) Format(f fmt.State, verb rune) {
+	_, _ = f.Write([]byte("tracking.Client{[REDACTED]}"))
 }

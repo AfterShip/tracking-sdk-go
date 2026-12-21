@@ -14,6 +14,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/pem"
+	"fmt"
 	"github.com/aftership/tracking-sdk-go/v12/errorx"
 	"io"
 	"net/http"
@@ -40,6 +41,13 @@ func NewAuthenticator(apikey, apiSecret string, kind string) *Authenticator {
 		apiSecret: apiSecret,
 		kind:      kind,
 	}
+}
+
+// Format implements fmt.Formatter. Every verb (other than %T and %p, which
+// fmt handles itself) prints the same fixed form, so formatting
+// an Authenticator never includes its fields.
+func (Authenticator) Format(f fmt.State, verb rune) {
+	_, _ = f.Write([]byte("component.Authenticator{[REDACTED]}"))
 }
 
 func (au *Authenticator) Sign(r *http.Request) (map[string]string, error) {
