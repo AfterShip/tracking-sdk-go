@@ -68,10 +68,3 @@ func New(opts ...ClientOption) (*Client, error) {
 	client.CourierConnection = api.NewCourierConnectionApi(client.sender)
 	return client, nil
 }
-
-// Format implements fmt.Formatter. Every verb (other than %T and %p, which
-// fmt handles itself) prints the same fixed form, so formatting
-// a Client never includes its configuration.
-func (Client) Format(f fmt.State, verb rune) {
-	_, _ = f.Write([]byte("tracking.Client{[REDACTED]}"))
-}

@@ -20,6 +20,10 @@ func assertNoOptionValues(t *testing.T, label, out string) {
 	}
 }
 
+type testWrapper struct{ *Client }
+
+func (testWrapper) String() string { return "testWrapper" }
+
 func TestClientFormat(t *testing.T) {
 	c, err := New(
 		WithApiKey(testFormatKey),
@@ -30,7 +34,6 @@ func TestClientFormat(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	const want = "tracking.Client{[REDACTED]}"
 	type holder struct{ c Client }
 
 	for _, verb := range []string{"%v", "%+v", "%#v", "%s"} {
@@ -38,17 +41,19 @@ func TestClientFormat(t *testing.T) {
 			"*Client": c,
 			"Client":  *c,
 		} {
-			out := fmt.Sprintf(verb, arg)
-			assertNoOptionValues(t, verb+" "+label, out)
-			if out != want {
-				t.Errorf("%s %s: got %q, want %q", verb, label, out, want)
-			}
+			assertNoOptionValues(t, verb+" "+label, fmt.Sprintf(verb, arg))
 		}
 		assertNoOptionValues(t, verb+" []Client", fmt.Sprintf(verb, []Client{*c}))
 		assertNoOptionValues(t, verb+" unexported field", fmt.Sprintf(verb, holder{*c}))
 	}
 	assertNoOptionValues(t, "Sprint", fmt.Sprint(c))
 	assertNoOptionValues(t, "Sprintln", fmt.Sprintln(*c))
+
+	// A user type that embeds *Client keeps its own String method.
+	w := testWrapper{Client: c}
+	if got := fmt.Sprint(w); got != "testWrapper" {
+		t.Errorf("embedding type: got %q, want %q", got, "testWrapper")
+	}
 
 	auth := component.NewAuthenticator(testFormatKey, testFormatSecret, component.Aes)
 	for _, verb := range []string{"%v", "%+v", "%#v", "%s"} {
